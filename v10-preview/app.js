@@ -929,7 +929,7 @@ function initFreeOptimizer(){
  const checkJob=$("#profileCheckJob");
  const isRevision=()=>checkJob.value==="revision";
  const checkRows=()=>isRevision()?(window.SVOBODU_A_CUTS||[]):(window.SVOBODU_CUTS||[]);
- const checkJobName=()=>"Generála Svobodu · "+(isRevision()?"veža A po úprave – vertikály":"bočné steny ABCD");
+ const checkJobName=()=>"Generála Svobodu · "+(isRevision()?"veža A po úprave":"bočné steny ABCD");
  const checkColor=$("#profileCheckColor"),checkPanel=$("#profileCheckPanel");
  const checkCodes=["P012","P013"];
  const checkProfile=$("#profileCheckProfile");
@@ -942,11 +942,9 @@ function initFreeOptimizer(){
  checkColor.innerHTML='<option value="">Vyber farbu</option>'+validColors.map(c=>'<option>'+safe(c)+'</option>').join('');
  function showProfileCheck(){
   checkPanel.hidden=false;
-  $("#profileCheckDescription").textContent=isRevision()?"8 bočných stien · 16 krajných vertikálov P012 po úprave. A-6-P zostáva v pôvodných rozmeroch.":"48 bočných stien · P012: vertikály a horizontály. P013: vnútorné priečky.";
-  checkProfile.options[0].textContent=isRevision()?"P012 · Zatvorený 50 × 30 · 16 ks":"P012 · Zatvorený 50 × 30 · 192 ks";
-  checkProfile.options[1].hidden=isRevision();
-  checkProfile.options[1].disabled=isRevision();
-  if(isRevision())checkProfile.value="P012";
+  $("#profileCheckDescription").textContent=isRevision()?"8 bočných stien · P012: 16 vertikálov a 16 horizontálov. P013: 8 vnútorných priečok. A-6-P zostáva v pôvodných rozmeroch.":"48 bočných stien · P012: vertikály a horizontály. P013: vnútorné priečky.";
+  checkProfile.options[0].textContent=isRevision()?"P012 · Zatvorený 50 × 30 · 32 ks":"P012 · Zatvorený 50 × 30 · 192 ks";
+  checkProfile.options[1].textContent=isRevision()?"P013 · Otvorený 50 × 30 · 8 ks":"P013 · Otvorený 50 × 30 · 48 ks";
   const totals=new Map();for(const x of checkRows()){const t=totals.get(x.profile)||{qty:0,mm:0};t.qty+=x.qty;t.mm+=x.length*x.qty;totals.set(x.profile,t)}
   const format=n=>n.toLocaleString('sk-SK',{maximumFractionDigits:3});
   $("#profileCheckSummary").innerHTML='<h4>Súhrn profilov · '+checkRows().reduce((n,x)=>n+x.qty,0)+' dielov</h4><ul>'+[...totals].map(([p,t])=>'<li>'+safe(profileDisplay(p))+': <b>'+t.qty+' ks · '+format(t.mm/1000)+' m</b></li>').join('')+'</ul>';
@@ -988,7 +986,7 @@ function initFreeOptimizer(){
   systemSelect.value='Zábradlia';$('#freeProfileSearch').value='';updateProfiles();ps.value=checkProfile.value;update();$("#freeColor").value=checkColor.value;updateLengths();
   $("#freeMode").value='auto';invalidate();render();
   $("#freePresetNotice").textContent=checkJobName()+' · '+checkProfile.value+': '+chosenQty+' dielov / '+chosenMeters.toLocaleString('sk-SK',{minimumFractionDigits:3,maximumFractionDigits:3})+' m. Farba: '+checkColor.value+'. Sklad sa nemení.';
-  $("#profileCheckStatus").textContent=chosenQty+' dielov profilu '+checkProfile.value+' bolo prenesených do rezania. Spusti optimalizáciu.'+(isRevision()?'':' Potom tu vyber druhý profil a prenes ho osobitne.');
+  $("#profileCheckStatus").textContent=chosenQty+' dielov profilu '+checkProfile.value+' bolo prenesených do rezania. Spusti optimalizáciu. Potom tu vyber druhý profil a prenes ho osobitne.';
   if(run)$("#freeRun").click();
  }
  $("#profileCheckUse").onclick=()=>loadSelectedProfileCuts(false);
