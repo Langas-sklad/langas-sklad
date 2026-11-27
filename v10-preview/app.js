@@ -926,22 +926,30 @@ function initFreeOptimizer(){
   $("#freePresetNotice").textContent="Načítaných 7 položiek rezania pre 2 systémy Silenta. Pozor: výrobný list vyžaduje W.6033.00.00.PS.650.28, ale sklad eviduje W.6033.00.00.EL.650.28. Bez potvrdenia zameniteľnosti je tento profil nedostupný. Sklo, tesnenia a kovanie nie sú súčasťou optimalizácie.";
   $("#freeRun").click();
  };
- const checkRows=window.SVOBODU_CUTS||[];
+ const checkJob=$("#profileCheckJob");
+ const isRevision=()=>checkJob.value==="revision";
+ const checkRows=()=>isRevision()?(window.SVOBODU_A_CUTS||[]):(window.SVOBODU_CUTS||[]);
+ const checkJobName=()=>"Generála Svobodu · "+(isRevision()?"veža A po úprave – vertikály":"bočné steny ABCD");
  const checkColor=$("#profileCheckColor"),checkPanel=$("#profileCheckPanel");
  const checkCodes=["P012","P013"];
  const checkProfile=$("#profileCheckProfile");
- const selectedCheckRows=()=>checkRows.filter(x=>x.profile===checkProfile.value);
+ const selectedCheckRows=()=>checkRows().filter(x=>x.profile===checkProfile.value);
  const excludedPositions=new Set();
  const positionGroup=position=>String(position).split("-")[0];
- const checkPositions=[...new Set(checkRows.map(x=>x.position))];
+ const checkPositions=()=>[...new Set(checkRows().map(x=>x.position))];
  const remainingCheckRows=()=>selectedCheckRows().filter(x=>!excludedPositions.has(x.position));
  const validColors=[...new Set(P.filter(x=>checkCodes.includes(x.profileCode)).map(x=>x.color))].filter(color=>checkCodes.every(code=>P.some(x=>x.profileCode===code&&x.color===color)));
  checkColor.innerHTML='<option value="">Vyber farbu</option>'+validColors.map(c=>'<option>'+safe(c)+'</option>').join('');
  function showProfileCheck(){
   checkPanel.hidden=false;
-  const totals=new Map();for(const x of checkRows){const t=totals.get(x.profile)||{qty:0,mm:0};t.qty+=x.qty;t.mm+=x.length*x.qty;totals.set(x.profile,t)}
+  $("#profileCheckDescription").textContent=isRevision()?"8 bočných stien · 16 krajných vertikálov P012 po úprave. A-6-P zostáva v pôvodných rozmeroch.":"48 bočných stien · P012: vertikály a horizontály. P013: vnútorné priečky.";
+  checkProfile.options[0].textContent=isRevision()?"P012 · Zatvorený 50 × 30 · 16 ks":"P012 · Zatvorený 50 × 30 · 192 ks";
+  checkProfile.options[1].hidden=isRevision();
+  checkProfile.options[1].disabled=isRevision();
+  if(isRevision())checkProfile.value="P012";
+  const totals=new Map();for(const x of checkRows()){const t=totals.get(x.profile)||{qty:0,mm:0};t.qty+=x.qty;t.mm+=x.length*x.qty;totals.set(x.profile,t)}
   const format=n=>n.toLocaleString('sk-SK',{maximumFractionDigits:3});
-  $("#profileCheckSummary").innerHTML='<h4>Súhrn profilov · 240 dielov</h4><ul>'+[...totals].map(([p,t])=>'<li>'+safe(profileDisplay(p))+': <b>'+t.qty+' ks · '+format(t.mm/1000)+' m</b></li>').join('')+'</ul>';
+  $("#profileCheckSummary").innerHTML='<h4>Súhrn profilov · '+checkRows().reduce((n,x)=>n+x.qty,0)+' dielov</h4><ul>'+[...totals].map(([p,t])=>'<li>'+safe(profileDisplay(p))+': <b>'+t.qty+' ks · '+format(t.mm/1000)+' m</b></li>').join('')+'</ul>';
   $("#profileCheckList").innerHTML='<table><thead><tr><th>Vynechať</th><th>Pozícia</th><th>Diel</th><th>Profil</th><th>Farba</th><th>Dĺžka [mm]</th><th>Ks</th><th>Spolu [m]</th></tr></thead><tbody>'+selectedCheckRows().map(x=>'<tr><td><input type="checkbox" style="width:auto" data-exclude-position="'+safe(x.position)+'" aria-label="Vynechať '+safe(x.position)+'" '+(excludedPositions.has(x.position)?'checked':'')+'></td><td>'+safe(x.position)+'</td><td>'+safe(x.part)+'</td><td>'+safe(profileDisplay(x.profile))+'</td><td>'+safe(checkColor.value||'Neuvedená')+'</td><td>'+format(x.length)+'</td><td>'+x.qty+'</td><td>'+format(x.length*x.qty/1000)+'</td></tr>').join('')+'</tbody></table>';
   const remaining=remainingCheckRows();
   const disabled=!validColors.includes(checkColor.value)||!remaining.length;
@@ -953,7 +961,8 @@ function initFreeOptimizer(){
    showProfileCheck();$("#profileCheckList").querySelectorAll("[data-exclude-position]").forEach(next=>{if(next.dataset.excludePosition===box.dataset.excludePosition)next.focus({preventScroll:true});});
   };});
   $("#profileExcludeGroups").querySelectorAll("[data-exclude-group]").forEach(box=>{
-   const positions=checkPositions.filter(p=>positionGroup(p)===box.dataset.excludeGroup);
+   const positions=checkPositions().filter(p=>positionGroup(p)===box.dataset.excludeGroup);
+   box.disabled=!positions.length;
    const count=positions.filter(p=>excludedPositions.has(p)).length;
    box.checked=!!positions.length&&count===positions.length;
    box.indeterminate=count>0&&count<positions.length;
@@ -963,6 +972,7 @@ function initFreeOptimizer(){
  }
  $("#profileExcludeReset").onclick=()=>{excludedPositions.clear();showProfileCheck();};
  $("#freeCheckProfiles").onclick=showProfileCheck;
+ checkJob.onchange=()=>{excludedPositions.clear();$("#profileCheckStatus").textContent="";showProfileCheck();};
  checkProfile.onchange=()=>{showProfileCheck();$("#profileCheckStatus").textContent="Vybraný "+checkProfile.value+". Tlačidlo prenesie iba tento profil a nahradí predchádzajúci zoznam rezov."};
  checkColor.onchange=()=>{showProfileCheck();$("#profileCheckStatus").textContent='Farba pre kontrolovaný zoznam bola zmenená. Na prenos použi tlačidlo Použiť na optimalizáciu.'};
  function loadSelectedProfileCuts(run){
@@ -974,21 +984,23 @@ function initFreeOptimizer(){
   const chosenMeters=chosenRows.reduce((n,x)=>n+x.length*x.qty,0)/1000;
   const groups=new Map();for(const x of chosenRows){const key=x.profile+'|'+x.length;const g=groups.get(key)||{profile:x.profile,color:checkColor.value,length:x.length,qty:0};g.qty+=x.qty;groups.set(key,g)}
   resetEdit();freeCuts.splice(0,freeCuts.length,...groups.values());
-  $("#freeJob").value='Generála Svobodu · bočné steny ABCD · '+checkProfile.value;
+  $("#freeJob").value=checkJobName()+' · '+checkProfile.value;
   systemSelect.value='Zábradlia';$('#freeProfileSearch').value='';updateProfiles();ps.value=checkProfile.value;update();$("#freeColor").value=checkColor.value;updateLengths();
   $("#freeMode").value='auto';invalidate();render();
-  $("#freePresetNotice").textContent='Generála Svobodu · '+checkProfile.value+': '+chosenQty+' dielov / '+chosenMeters.toLocaleString('sk-SK',{minimumFractionDigits:3,maximumFractionDigits:3})+' m. Farba: '+checkColor.value+'. Sklad sa nemení.';
-  $("#profileCheckStatus").textContent=chosenQty+' dielov profilu '+checkProfile.value+' bolo prenesených do rezania. Spusti optimalizáciu; potom tu vyber druhý profil a prenes ho osobitne.';
+  $("#freePresetNotice").textContent=checkJobName()+' · '+checkProfile.value+': '+chosenQty+' dielov / '+chosenMeters.toLocaleString('sk-SK',{minimumFractionDigits:3,maximumFractionDigits:3})+' m. Farba: '+checkColor.value+'. Sklad sa nemení.';
+  $("#profileCheckStatus").textContent=chosenQty+' dielov profilu '+checkProfile.value+' bolo prenesených do rezania. Spusti optimalizáciu.'+(isRevision()?'':' Potom tu vyber druhý profil a prenes ho osobitne.');
   if(run)$("#freeRun").click();
  }
  $("#profileCheckUse").onclick=()=>loadSelectedProfileCuts(false);
  $("#profileCheckRun").onclick=()=>loadSelectedProfileCuts(true);
  $("#profileCheckCsv").onclick=()=>{
   const quote=x=>'"'+String(x).replaceAll('"','""')+'"';
-  const rows=[['Pozícia','Diel','Profil','Farba','Dĺžka [mm]','Počet [ks]'],...checkRows.map(x=>[x.position,x.part,x.profile,checkColor.value||'Neuvedená',x.length,x.qty])];
-  const url=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(quote).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}));const link=document.createElement('a');link.href=url;link.download='Generala_Svobodu_rezy.csv';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  const rows=[['Pozícia','Diel','Profil','Farba','Dĺžka [mm]','Počet [ks]'],...checkRows().map(x=>[x.position,x.part,x.profile,checkColor.value||'Neuvedená',x.length,x.qty])];
+  const url=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(quote).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}));const link=document.createElement('a');link.href=url;link.download=isRevision()?'Generala_Svobodu_A_uprava_rezy.csv':'Generala_Svobodu_rezy.csv';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
  };
- if(new URLSearchParams(window.location.search).get('job')==='svobodu'){
+ const requestedCheckJob=new URLSearchParams(window.location.search).get('job');
+ if(requestedCheckJob==='svobodu-a-uprava')checkJob.value='revision';
+ if(['svobodu','svobodu-a-uprava'].includes(requestedCheckJob)){
   setTimeout(()=>{document.querySelector('.module[data-target="freeOptimize"]').click();showProfileCheck();},0);
  }
 
